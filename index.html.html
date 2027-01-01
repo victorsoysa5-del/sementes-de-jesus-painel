@@ -879,6 +879,7 @@
 
             listEl.innerHTML = filtered.map(p => {
                 const isPresent = selectedAttendanceData[p.id] === true;
+                const isDelivered = selectedAttendanceData[`entregue_${p.id}`] === true;
                 const room = ROOMS.find(r => r.id === p.sala) || ROOMS[0];
                 const isConectados = room.brand === 'conectados';
                 const initials = (p.nome || '?').split(' ').map(n => n[0]).slice(0, 2).join('').toUpperCase();
@@ -888,22 +889,30 @@
                 const btnClass = isPresent
                     ? (isConectados ? 'bg-[#0B364E] text-[#F2B84B] border-[#F2B84B] shadow-sm' : 'bg-[#5F9E4A] text-white border-[#3C6B2C] shadow-sm')
                     : 'bg-white text-slate-500 border-slate-200 hover:border-slate-300';
+                const deliveredBtnClass = isDelivered
+                    ? 'bg-sky-600 text-white border-sky-700 shadow-sm'
+                    : 'bg-white text-sky-700 border-sky-300 hover:bg-sky-50';
 
                 return `
-                    <div class="flex items-center justify-between px-4 sm:px-5 py-3.5 hover:bg-[#FEFEEA]/50 transition-colors gap-3">
+                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between px-4 sm:px-5 py-3.5 hover:bg-[#FEFEEA]/50 transition-colors gap-3">
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${avatarClass}">
                                 ${initials}
                             </div>
                             <div class="min-w-0">
                                 <span class="block text-sm sm:text-base font-semibold text-slate-800 truncate">${p.nome || 'Sem nome'}</span>
-                                <span class="block text-[11px] font-medium ${isConectados ? 'text-[#0B364E]/70' : 'text-[#5F9E4A]'}">${room.chipLabel}</span>
+                                <span class="block text-[11px] font-medium ${isConectados ? 'text-[#0B364E]/70' : 'text-[#5F9E4A]'}">${room.chipLabel}${isDelivered ? ' • <strong class="text-sky-600">Entregue aos pais</strong>' : ''}</span>
                             </div>
                         </div>
-                        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                            <button onclick="window.toggleAttendance('${p.id}')" class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all active:scale-95 min-w-[96px] sm:min-w-[104px] ${btnClass}">
+                        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+                            <button onclick="window.toggleAttendance('${p.id}')" class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all active:scale-95 min-w-[92px] sm:min-w-[100px] ${btnClass}">
                                 ${isPresent ? '✓ Presente' : 'Ausente'}
                             </button>
+                            ${isPresent ? `
+                                <button onclick="window.toggleDelivered('${p.id}')" title="Marcar que foi entregue aos pais" class="px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all active:scale-95 ${deliveredBtnClass}">
+                                    ${isDelivered ? '✓ Entregue' : 'Entregar'}
+                                </button>
+                            ` : ''}
                             <button onclick="window.openInfoModal('${p.id}')" title="Ver matrícula / contato dos pais" class="p-2 rounded-xl text-[#0B364E] bg-[#0B364E]/5 hover:bg-[#0B364E]/15 transition-colors">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
                             </button>
@@ -1127,10 +1136,27 @@
             const newVal = !(selectedAttendanceData[participantId] === true);
             const docRef = doc(db, 'presencas', selectedDate);
             try {
-                await setDoc(docRef, { [participantId]: newVal }, { merge: true });
+                const payload = { [participantId]: newVal };
+                if (!newVal) {
+                    payload[`entregue_${participantId}`] = false;
+                }
+                await setDoc(docRef, payload, { merge: true });
             } catch (e) {
                 console.error(e);
                 showToast('Erro ao marcar presença.');
+            }
+        };
+
+        window.toggleDelivered = async (participantId) => {
+            const key = `entregue_${participantId}`;
+            const newVal = !(selectedAttendanceData[key] === true);
+            const docRef = doc(db, 'presencas', selectedDate);
+            try {
+                await setDoc(docRef, { [key]: newVal }, { merge: true });
+                showToast(newVal ? 'Marcado como entregue aos pais!' : 'Entrega desmarcada.');
+            } catch (e) {
+                console.error(e);
+                showToast('Erro ao atualizar entrega.');
             }
         };
 
