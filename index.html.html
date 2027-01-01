@@ -114,6 +114,12 @@
                     </svg>
                     Rodízio
                 </button>
+                <button onclick="switchTab('relatorio')" data-tab="relatorio" class="nav-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M18 20V10M12 20V4M6 20v-6"></path>
+                    </svg>
+                    Relatório
+                </button>
             </nav>
 
             <!-- Status Firebase -->
@@ -216,6 +222,35 @@
             </div>
         </section>
 
+        <!-- ================= ABA 4: RELATÓRIO MENSAL ================= -->
+        <section id="tab-relatorio" class="tab-content hidden fade-in space-y-5">
+            <div class="bg-white p-5 rounded-2xl border border-[#5F9E4A]/20 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-[#0B364E] font-display">Relatório &amp; Ranking do Mês</h2>
+                        <p class="text-sm text-slate-500 mt-0.5">Acompanhe presenças, faltas e quem mais veio para premiar.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="reportMonth" class="text-xs font-semibold text-slate-500 uppercase">Mês:</label>
+                        <input type="month" id="reportMonth" class="px-3 py-2 rounded-xl border border-[#5F9E4A]/30 bg-[#FEFEEA] text-sm font-semibold text-[#3C6B2C] focus:outline-none focus:ring-2 focus:ring-[#5F9E4A]">
+                    </div>
+                </div>
+
+                <!-- Filtros por sala no relatório -->
+                <div class="flex flex-wrap gap-2" id="reportRoomFilterChips"></div>
+
+                <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold text-slate-600">
+                    <span class="px-3 py-1 rounded-lg bg-[#F7F7DC] text-[#3C6B2C] border border-[#5F9E4A]/20">
+                        Encontros registrados no mês: <strong id="reportTotalMeetings">0</strong>
+                    </span>
+                </div>
+            </div>
+
+            <div id="reportRankingList" class="bg-white rounded-2xl border border-slate-200/80 shadow-sm divide-y divide-slate-100 overflow-hidden">
+                <div class="p-10 text-center text-sm text-slate-400">Carregando relatório...</div>
+            </div>
+        </section>
+
     </main>
 
     <!-- Navegação Inferior Fixa (Mobile) -->
@@ -245,6 +280,12 @@
                     <line x1="3" x2="21" y1="10" y2="10"></line>
                 </svg>
                 <span>Rodízio</span>
+            </button>
+            <button onclick="switchTab('relatorio')" data-tab="relatorio" class="nav-btn-mobile flex flex-col items-center justify-center gap-1 w-full h-full text-xs font-semibold transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M18 20V10M12 20V4M6 20v-6"></path>
+                </svg>
+                <span>Relatório</span>
             </button>
         </div>
     </nav>
@@ -500,11 +541,14 @@
         let participantsData = [];
         let todayAttendanceData = {};
         let selectedAttendanceData = {};
+        let allAttendanceDocs = {};
         let scheduleData = [];
 
         let activeTab = 'painel';
         let selectedRoomFilter = 'all';
+        let selectedReportRoomFilter = 'all';
         let selectedDate = todayISO;
+        let selectedReportMonth = todayISO.slice(0, 7);
         let unsubscribeSelectedAttendance = null;
         let pendingDeleteAction = null;
 
@@ -622,6 +666,17 @@
 
                 // 3b. Coleção "presencas" (data selecionada na Chamada)
                 subscribeToSelectedDateAttendance(selectedDate);
+
+                // 3c. Coleção "presencas" completa (para o Relatório Mensal)
+                onSnapshot(collection(db, 'presencas'), (snapshot) => {
+                    allAttendanceDocs = {};
+                    snapshot.forEach(d => {
+                        allAttendanceDocs[d.id] = d.data();
+                    });
+                    renderRelatorio();
+                }, (err) => {
+                    console.error('Erro ao carregar histórico de presenças:', err);
+                });
 
                 // 4. Coleção "rodizio"
                 onSnapshot(collection(db, 'rodizio'), (snapshot) => {
@@ -843,91 +898,85 @@
         // ================= RENDER 3: RODÍZIO =================
         function renderRodizio() {
             const container = document.getElementById('scheduleContainer');
-            const upcomingThursdays = getUpcomingThursdays(4);
+            if (!container) return;
 
-            // Reúne todas as datas (próximas 4 quintas + qualquer outra data já salva no Firestore)
-            const dateSet = new Set(upcomingThursdays);
+            const thursdays = getUpcomingThursdays(4);
+            const allDatesSet = new Set(thursdays);
             scheduleData.forEach(s => {
-                if (s.data) dateSet.add(s.data);
+                if (s.data) allDatesSet.add(s.data);
             });
-            const sortedDates = Array.from(dateSet).sort((a, b) => a.localeCompare(b));
+            const sortedDates = Array.from(allDatesSet).sort();
+
+            if (sortedDates.length === 0) {
+                container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Nenhuma escala cadastrada ainda.</div>`;
+                return;
+            }
 
             container.innerHTML = sortedDates.map(dateISO => {
-                const ord = getThursdayOrdinalInMonth(dateISO);
-                const ordBadge = ord ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#0B364E]/10 text-[#0B364E]">${ord}ª quinta</span>` : '';
+                const ordinal = getThursdayOrdinalInMonth(dateISO);
+                const ordinalBadge = ordinal ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0B364E]/10 text-[#0B364E]">${ordinal}ª quinta</span>` : '';
 
-                // Garante sempre 1 card por sala (3 colunas lado a lado)
-                const roomCards = ROOMS.map(room => {
+                const roomCardsHtml = ROOMS.map(room => {
                     const isDark = room.brand === 'conectados';
                     const existing = scheduleData.find(s => s.data === dateISO && s.sala === room.id);
 
-                    // Caso 1: Existe registro salvo no Firestore para esta data e sala
+                    // Caso exista registro salvo no Firestore
                     if (existing) {
-                        const cardClass = isDark
-                            ? 'bg-[#0B364E] border-[#F2B84B]/40 text-[#F8F9FA]'
-                            : 'bg-[#FEFEEA] border-[#5F9E4A]/40 text-[#3C6B2C]';
-                        const confirmBtnClass = existing.confirmado
+                        const isConfirmed = existing.confirmado === true;
+                        const btnClass = isConfirmed
                             ? (isDark ? 'bg-[#F2B84B] text-[#082A3E] border-[#F2B84B]' : 'bg-[#5F9E4A] text-white border-[#3C6B2C]')
-                            : (isDark ? 'bg-[#082A3E] text-[#F2B84B] border-[#F2B84B]/40 hover:bg-[#051d2c]' : 'bg-white text-[#3C6B2C] border-[#5F9E4A]/30 hover:bg-[#F7F7DC]');
-
-                        const actionHeader = existing.isFixed
-                            ? `<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F2B84B]/20 text-[#F2B84B] border border-[#F2B84B]/40">Fixo</span>`
-                            : `<button onclick="window.askDeleteSchedule('${existing.id}')" title="Excluir escala" class="p-1 opacity-60 hover:opacity-100 hover:text-rose-500 transition-colors">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                               </button>`;
+                            : (isDark ? 'bg-[#082A3E] text-[#F8F9FA]/80 border-[#F2B84B]/40' : 'bg-white text-slate-600 border-slate-300');
 
                         return `
-                            <div class="rounded-2xl border-2 shadow-sm p-4 flex flex-col gap-3 transition-all ${cardClass}">
+                            <div class="rounded-2xl border-2 ${room.cardBorder} ${room.cardBg} p-4 flex flex-col justify-between gap-3 shadow-sm">
                                 <div class="flex items-start justify-between gap-2">
-                                    <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${room.subtitleBadge}">
-                                        ${room.chipLabel}
-                                    </span>
-                                    ${actionHeader}
+                                    <div>
+                                        <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${room.subtitleBadge}">${room.chipLabel}</span>
+                                        <p class="text-base font-bold mt-2 ${isDark ? 'text-[#F8F9FA]' : 'text-[#3C6B2C]'}">${existing.professor}</p>
+                                        <p class="text-[11px] ${isDark ? 'text-[#F8F9FA]/60' : 'text-slate-500'}">${isConfirmed ? 'Presença confirmada' : 'Aguardando confirmação'}</p>
+                                    </div>
+                                    ${existing.isFixed ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${isDark ? 'bg-[#F2B84B]/20 text-[#F2B84B]' : 'bg-[#5F9E4A]/15 text-[#3C6B2C]'}">FIXO</span>` : `
+                                        <button onclick="window.askDeleteSchedule('${existing.id}')" title="Excluir escala" class="p-1.5 rounded-lg ${isDark ? 'text-[#F8F9FA]/50 hover:text-rose-300 hover:bg-white/10' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'}">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                        </button>
+                                    `}
                                 </div>
-                                <div>
-                                    <p class="text-sm font-extrabold">${existing.professor}</p>
-                                    <p class="text-xs opacity-75 mt-0.5">${existing.confirmado ? 'Presença confirmada' : 'Aguardando confirmação'}</p>
-                                </div>
-                                <button onclick="window.toggleScheduleConfirm('${existing.id}', ${!!existing.confirmado})" class="mt-auto w-full py-2 rounded-xl text-xs font-bold border-2 transition-all active:scale-95 ${confirmBtnClass}">
-                                    ${existing.confirmado ? '✓ Confirmado' : 'Marcar como Confirmado'}
+                                <button onclick="window.toggleScheduleConfirm('${existing.id}', ${isConfirmed})" class="w-full py-2.5 rounded-xl border-2 text-xs font-bold transition-all active:scale-95 ${btnClass}">
+                                    ${isConfirmed ? '✓ Confirmado' : 'Marcar como Confirmado'}
                                 </button>
                             </div>
                         `;
                     }
 
-                    // Caso 2: Conectados com Cristo em quinta-feira sem registro ainda -> pré-preenche Victor/Ítalo DESTRAVADO
-                    if (room.id === 'conectados' && ord) {
-                        const fixedTeacher = getFixedConectadosTeacher(dateISO);
-                        const fixedId = `fixed-conectados-${dateISO}`;
+                    // Caso seja Conectados com Cristo numa quinta-feira (escala fixa Victor / Ítalo destravada)
+                    if (room.id === 'conectados' && ordinal) {
+                        const fixedName = getFixedConectadosTeacher(dateISO);
+                        const fixedDocId = `fixed-conectados-${dateISO}`;
                         return `
-                            <div class="rounded-2xl border-2 shadow-sm p-4 flex flex-col gap-3 transition-all bg-[#0B364E] border-[#F2B84B]/40 text-[#F8F9FA]">
+                            <div class="rounded-2xl border-2 ${room.cardBorder} ${room.cardBg} p-4 flex flex-col justify-between gap-3 shadow-sm">
                                 <div class="flex items-start justify-between gap-2">
-                                    <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${room.subtitleBadge}">
-                                        ${room.chipLabel}
-                                    </span>
-                                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F2B84B]/20 text-[#F2B84B] border border-[#F2B84B]/40">Fixo</span>
+                                    <div>
+                                        <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider ${room.subtitleBadge}">${room.chipLabel}</span>
+                                        <p class="text-base font-bold mt-2 text-[#F8F9FA]">${fixedName}</p>
+                                        <p class="text-[11px] text-[#F8F9FA]/60">${ordinal}ª quinta do mês • Fixo</p>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#F2B84B]/20 text-[#F2B84B]">FIXO</span>
                                 </div>
-                                <div>
-                                    <p class="text-sm font-extrabold">${fixedTeacher}</p>
-                                    <p class="text-xs opacity-75 mt-0.5">${ord}ª quinta do mês • Aguardando confirmação</p>
-                                </div>
-                                <button onclick="window.toggleFixedConectadosConfirm('${fixedId}', '${dateISO}', '${fixedTeacher}', false)" class="mt-auto w-full py-2 rounded-xl text-xs font-bold border-2 transition-all active:scale-95 bg-[#082A3E] text-[#F2B84B] border-[#F2B84B]/40 hover:bg-[#051d2c]">
-                                    Marcar como Confirmado
+                                <button onclick="window.toggleFixedConectadosConfirm('${fixedDocId}', '${dateISO}', '${fixedName}', false)" class="w-full py-2.5 rounded-xl border-2 text-xs font-bold transition-all active:scale-95 bg-[#F2B84B] text-[#082A3E] border-[#F2B84B]">
+                                    ✓ Confirmado (Escala Fixa)
                                 </button>
                             </div>
                         `;
                     }
 
-                    // Caso 3: Sala ainda sem professor definido nesta data -> botão rápido
+                    // Sala ainda sem professor definido nesta data
                     return `
-                        <div class="rounded-2xl border-2 border-dashed ${isDark ? 'border-[#0B364E]/25 bg-white/60' : 'border-[#5F9E4A]/30 bg-[#FEFEEA]/40'} p-4 flex flex-col gap-3 justify-between">
-                            <div class="flex items-start justify-between gap-2">
-                                <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide opacity-75 ${room.subtitleBadge}">
-                                    ${room.chipLabel}
-                                </span>
+                        <div class="rounded-2xl border-2 border-dashed border-slate-300 bg-white/70 p-4 flex flex-col justify-between gap-3">
+                            <div>
+                                <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-slate-100 text-slate-600">${room.chipLabel}</span>
+                                <p class="text-sm font-semibold text-slate-400 mt-2">A definir</p>
                             </div>
-                            <p class="text-xs font-medium text-slate-400">Sem professor escalado</p>
-                            <button onclick="window.openScheduleModalFor('${dateISO}', '${room.id}')" class="mt-auto w-full py-2 rounded-xl text-xs font-bold border-2 border-dashed transition-all active:scale-95 ${isDark ? 'border-[#0B364E]/30 text-[#0B364E] hover:bg-[#0B364E]/5' : 'border-[#5F9E4A]/40 text-[#3C6B2C] hover:bg-[#5F9E4A]/10'}">
+                            <button onclick="window.openScheduleModalFor('${dateISO}', '${room.id}')" class="w-full py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all active:scale-95">
                                 + Definir professor
                             </button>
                         </div>
@@ -936,13 +985,92 @@
 
                 return `
                     <div class="space-y-3">
-                        <div class="flex items-center gap-2 px-1">
-                            <span class="w-2.5 h-2.5 rounded-full bg-[#F2B84B] ring-2 ring-[#0B364E]/20"></span>
-                            <h3 class="text-sm sm:text-base font-bold text-[#0B364E] font-display">${formatDateBR(dateISO)}</h3>
-                            ${ordBadge}
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-[#F2B84B]"></span>
+                            <h3 class="text-sm sm:text-base font-extrabold text-[#0B364E]">${formatDateBR(dateISO)}</h3>
+                            ${ordinalBadge}
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            ${roomCards}
+                            ${roomCardsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ================= RENDER 4: RELATÓRIO MENSAL =================
+        function renderRelatorio() {
+            const monthInput = document.getElementById('reportMonth');
+            if (monthInput && monthInput.value !== selectedReportMonth) {
+                monthInput.value = selectedReportMonth;
+            }
+
+            const chipsContainer = document.getElementById('reportRoomFilterChips');
+            if (chipsContainer) {
+                const allActive = selectedReportRoomFilter === 'all';
+                const allChip = `
+                    <button onclick="window.selectReportRoomFilter('all')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all ${allActive ? 'bg-slate-800 text-white border-slate-800 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                        Todas
+                    </button>
+                `;
+                chipsContainer.innerHTML = allChip + ROOMS.map(room => {
+                    const isActive = selectedReportRoomFilter === room.id;
+                    return `
+                        <button onclick="window.selectReportRoomFilter('${room.id}')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all ${isActive ? room.activeChip : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                            ${room.chipLabel}
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            // Datas registradas no mês selecionado
+            const monthDates = Object.keys(allAttendanceDocs).filter(d => d.startsWith(selectedReportMonth)).sort();
+            const totalMeetingsEl = document.getElementById('reportTotalMeetings');
+            if (totalMeetingsEl) totalMeetingsEl.textContent = monthDates.length;
+
+            const listEl = document.getElementById('reportRankingList');
+            if (!listEl) return;
+
+            const filtered = participantsData.filter(p => selectedReportRoomFilter === 'all' || p.sala === selectedReportRoomFilter);
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<div class="p-10 text-center text-sm text-slate-400">Nenhum participante cadastrado nesta sala ainda.</div>`;
+                return;
+            }
+
+            const ranking = filtered.map(p => {
+                let present = 0;
+                monthDates.forEach(dateKey => {
+                    if (allAttendanceDocs[dateKey]?.[p.id] === true) present++;
+                });
+                const absent = Math.max(0, monthDates.length - present);
+                const pct = monthDates.length > 0 ? Math.round((present / monthDates.length) * 100) : 0;
+                return { ...p, present, absent, pct };
+            }).sort((a, b) => b.present - a.present || (a.nome || '').localeCompare(b.nome || ''));
+
+            listEl.innerHTML = ranking.map((p, idx) => {
+                const room = ROOMS.find(r => r.id === p.sala) || ROOMS[0];
+                const isConectados = room.brand === 'conectados';
+                const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}º`;
+                const barColor = isConectados ? 'bg-[#0B364E]' : 'bg-[#5F9E4A]';
+
+                return `
+                    <div class="px-4 sm:px-5 py-3.5 hover:bg-[#FEFEEA]/50 transition-colors space-y-2">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-8 text-center text-base font-extrabold shrink-0 text-[#0B364E]">${medal}</span>
+                                <div class="min-w-0">
+                                    <span class="block text-sm sm:text-base font-semibold text-slate-800 truncate">${p.nome}</span>
+                                    <span class="block text-[11px] font-medium ${isConectados ? 'text-[#0B364E]/70' : 'text-[#5F9E4A]'}">${room.chipLabel}</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3 shrink-0 text-xs sm:text-sm font-bold">
+                                <span class="text-[#5F9E4A]" title="Presenças">${p.present} P</span>
+                                <span class="text-rose-500" title="Faltas">${p.absent} F</span>
+                                <span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 min-w-[46px] text-center">${p.pct}%</span>
+                            </div>
+                        </div>
+                        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${p.pct}%"></div>
                         </div>
                     </div>
                 `;
@@ -952,13 +1080,14 @@
         // ================= AÇÕES FIRESTORE =================
         window.cycleRoomStatus = async (roomId) => {
             const current = salasData[roomId]?.status || 'em_andamento';
-            const nextStatus = STATUS_ORDER[(STATUS_ORDER.indexOf(current) + 1) % STATUS_ORDER.length];
+            const nextIdx = (STATUS_ORDER.indexOf(current) + 1) % STATUS_ORDER.length;
+            const nextStatus = STATUS_ORDER[nextIdx];
             try {
-                await updateDoc(doc(db, 'salas', roomId), { status: nextStatus });
+                await setDoc(doc(db, 'salas', roomId), { status: nextStatus }, { merge: true });
                 showToast(`Status alterado para: ${STATUS_CONFIG[nextStatus].label}`);
             } catch (e) {
                 console.error(e);
-                showToast('Erro ao atualizar status.');
+                showToast('Erro ao atualizar status da sala.');
             }
         };
 
@@ -1011,6 +1140,22 @@
                 showToast('Erro ao atualizar escala.');
             }
         };
+
+        // Modal de confirmação genérico
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            pendingDeleteAction = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+            document.getElementById('confirmModal').classList.add('flex');
+        }
+
+        window.closeConfirmModal = () => {
+            document.getElementById('confirmModal').classList.add('hidden');
+            document.getElementById('confirmModal').classList.remove('flex');
+            pendingDeleteAction = null;
+        };
+
         document.getElementById('confirmActionBtn').addEventListener('click', async () => {
             if (pendingDeleteAction) await pendingDeleteAction();
             window.closeConfirmModal();
@@ -1054,6 +1199,11 @@
             renderChamada();
         };
 
+        window.selectReportRoomFilter = (roomId) => {
+            selectedReportRoomFilter = roomId;
+            renderRelatorio();
+        };
+
         window.goToRoomAttendance = (roomId) => {
             selectedRoomFilter = roomId;
             window.switchTab('chamada');
@@ -1063,6 +1213,11 @@
         document.getElementById('attendanceDate').addEventListener('change', (e) => {
             selectedDate = e.target.value || getTodayISO();
             subscribeToSelectedDateAttendance(selectedDate);
+        });
+
+        document.getElementById('reportMonth').addEventListener('change', (e) => {
+            selectedReportMonth = e.target.value || todayISO.slice(0, 7);
+            renderRelatorio();
         });
 
         // Modal Participante
@@ -1140,6 +1295,7 @@
         document.getElementById('headerDateLabel').textContent =
             todayFormatted.charAt(0).toUpperCase() + todayFormatted.slice(1);
         document.getElementById('attendanceDate').value = selectedDate;
+        document.getElementById('reportMonth').value = selectedReportMonth;
         window.switchTab('painel');
         initRealtime();
     </script>
