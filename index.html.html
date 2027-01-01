@@ -290,15 +290,12 @@
         </div>
     </nav>
 
-    <!-- ================= MODAL: ADICIONAR PARTICIPANTE ================= -->
-    <div id="participantModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#082A3E]/60 backdrop-blur-sm p-4">
-        <div class="bg-[#FEFEEA] border-2 border-[#5F9E4A]/30 rounded-2xl max-w-md w-full p-6 shadow-xl fade-in space-y-5">
     <!-- ================= MODAL: ADICIONAR / EDITAR PARTICIPANTE ================= -->
     <div id="participantModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#082A3E]/60 backdrop-blur-sm p-4">
         <div class="bg-[#FEFEEA] border-2 border-[#5F9E4A]/30 rounded-2xl max-w-md w-full p-6 shadow-xl fade-in space-y-5">
             <div class="flex items-center justify-between">
                 <h3 id="participantModalTitle" class="text-lg font-bold text-[#3C6B2C] font-display">Novo Participante</h3>
-                <button onclick="closeParticipantModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-[#F7F7DC] hover:text-slate-600">
+                <button type="button" onclick="closeParticipantModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-[#F7F7DC] hover:text-slate-600">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
                 </button>
             </div>
@@ -340,7 +337,7 @@
                     <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-[#F7F7DC] text-[#3C6B2C]" id="infoRoomBadge">Sala</span>
                     <h3 class="text-lg font-bold text-[#0B364E] font-display mt-1" id="infoStudentName">Nome do Aluno</h3>
                 </div>
-                <button onclick="closeInfoModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                <button type="button" onclick="closeInfoModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
                 </button>
             </div>
@@ -371,7 +368,7 @@
         <div class="bg-white border-2 border-[#0B364E]/15 rounded-2xl max-w-md w-full p-6 shadow-xl fade-in space-y-5">
             <div class="flex items-center justify-between">
                 <h3 class="text-lg font-bold text-[#0B364E] font-display">Nova Escala no Rodízio</h3>
-                <button onclick="closeScheduleModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                <button type="button" onclick="closeScheduleModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
                 </button>
             </div>
@@ -434,7 +431,7 @@
             onSnapshot
         } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-        // Configuração exata do Firebase do projeto
+        // Configuração do Firebase do projeto
         const firebaseConfig = {
             apiKey: "AIzaSyB67NGHtnCGymuMXLvdT_acr8aGR_aTPOQ",
             authDomain: "sementes-conectados.firebaseapp.com",
@@ -546,16 +543,14 @@
             return `${d}/${m}/${y} (${weekday.charAt(0).toUpperCase() + weekday.slice(1)})`;
         }
 
-        // Retorna qual é a ordem da quinta-feira dentro do mês (1ª, 2ª, 3ª, 4ª ou 5ª)
         function getThursdayOrdinalInMonth(isoDate) {
             if (!isoDate) return null;
             const [y, m, d] = isoDate.split('-').map(Number);
             const dateObj = new Date(y, m - 1, d);
-            if (dateObj.getDay() !== 4) return null; // 4 = quinta-feira
+            if (dateObj.getDay() !== 4) return null;
             return Math.ceil(d / 7);
         }
 
-        // Retorna o professor fixo da sala Conectados com Cristo nas quintas
         function getFixedConectadosTeacher(isoDate) {
             const ordinal = getThursdayOrdinalInMonth(isoDate);
             if (!ordinal) return null;
@@ -564,12 +559,10 @@
             return 'Victor';
         }
 
-        // Retorna as próximas N quintas-feiras a partir de hoje
         function getUpcomingThursdays(count = 4) {
             const result = [];
             const now = new Date();
             const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            // Avança até a próxima quinta-feira (ou mantém se hoje for quinta)
             while (d.getDay() !== 4) {
                 d.setDate(d.getDate() + 1);
             }
@@ -581,7 +574,7 @@
             return result;
         }
 
-        // Estado em memória (atualizado em tempo real pelo Firestore)
+        // Estado em memória
         const todayISO = getTodayISO();
         let salasData = {};
         let participantsData = [];
@@ -629,7 +622,6 @@
             toastTimeout = setTimeout(() => toast.classList.add('hidden'), 2400);
         }
 
-        // Garante que os 3 documentos fixos existam na coleção "salas"
         async function ensureDefaultSalas() {
             const defaults = [
                 { id: 'sementes_menor', nome: 'Sementes de Jesus (< 5 anos)', projeto: 'Sementes de Jesus', status: 'em_andamento', aviso: '' },
@@ -654,7 +646,6 @@
             }
         }
 
-        // Re-escuta o documento de presenças da data selecionada
         function subscribeToSelectedDateAttendance(dateISO) {
             if (unsubscribeSelectedAttendance) {
                 unsubscribeSelectedAttendance();
@@ -670,18 +661,13 @@
             });
         }
 
-        // Inicializa todos os listeners em tempo real
         async function initRealtime() {
             try {
-                // Dispara a verificação das salas padrão sem bloquear os listeners em tempo real
                 ensureDefaultSalas();
 
-                // 1. Coleção "salas"
                 onSnapshot(collection(db, 'salas'), (snapshot) => {
                     salasData = {};
-                    snapshot.forEach(d => {
-                        salasData[d.id] = d.data();
-                    });
+                    snapshot.forEach(d => { salasData[d.id] = d.data(); });
                     setConnectionStatus('online', 'Ao vivo');
                     renderPainel();
                 }, (err) => {
@@ -689,20 +675,17 @@
                     showError('Erro ao conectar na coleção "salas". Verifique as regras do Firestore.');
                 });
 
-                // 2. Coleção "participantes"
                 onSnapshot(collection(db, 'participantes'), (snapshot) => {
                     participantsData = [];
-                    snapshot.forEach(d => {
-                        participantsData.push({ id: d.id, ...d.data() });
-                    });
+                    snapshot.forEach(d => { participantsData.push({ id: d.id, ...d.data() }); });
                     renderPainel();
                     renderChamada();
+                    renderRelatorio();
                 }, (err) => {
                     console.error('Erro participantes:', err);
                     showError('Erro ao conectar na coleção "participantes".');
                 });
 
-                // 3. Coleção "presencas" (hoje para o Painel)
                 onSnapshot(doc(db, 'presencas', todayISO), (snap) => {
                     todayAttendanceData = snap.exists() ? snap.data() : {};
                     renderPainel();
@@ -710,26 +693,19 @@
                     console.error('Erro presenças de hoje:', err);
                 });
 
-                // 3b. Coleção "presencas" (data selecionada na Chamada)
                 subscribeToSelectedDateAttendance(selectedDate);
 
-                // 3c. Coleção "presencas" completa (para o Relatório Mensal)
                 onSnapshot(collection(db, 'presencas'), (snapshot) => {
                     allAttendanceDocs = {};
-                    snapshot.forEach(d => {
-                        allAttendanceDocs[d.id] = d.data();
-                    });
+                    snapshot.forEach(d => { allAttendanceDocs[d.id] = d.data(); });
                     renderRelatorio();
                 }, (err) => {
                     console.error('Erro ao carregar histórico de presenças:', err);
                 });
 
-                // 4. Coleção "rodizio"
                 onSnapshot(collection(db, 'rodizio'), (snapshot) => {
                     scheduleData = [];
-                    snapshot.forEach(d => {
-                        scheduleData.push({ id: d.id, ...d.data() });
-                    });
+                    snapshot.forEach(d => { scheduleData.push({ id: d.id, ...d.data() }); });
                     renderPainel();
                     renderRodizio();
                 }, (err) => {
@@ -739,11 +715,10 @@
 
             } catch (err) {
                 console.error('Erro na inicialização do Firebase:', err);
-                showError('Não foi possível conectar ao Firebase Firestore. Confira se o banco foi criado no console.');
+                showError('Não foi possível conectar ao Firebase Firestore.');
             }
         }
 
-        // Busca o professor escalado para hoje (ou próximo encontro) naquela sala
         function getTeacherForRoom(roomId) {
             const todayMatch = scheduleData.find(s => s.sala === roomId && s.data === todayISO);
             if (todayMatch) return todayMatch.professor;
@@ -815,7 +790,6 @@
                                 </div>
                             </div>
 
-                            <!-- Troca de status em 1 clique -->
                             <div class="space-y-1.5">
                                 <span class="text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#F8F9FA]/60' : 'text-[#3C6B2C]/70'}">Status ao vivo (1 clique)</span>
                                 <button onclick="window.cycleRoomStatus('${room.id}')" class="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 font-bold text-sm transition-all active:scale-[0.98] ${statusClasses}">
@@ -832,7 +806,6 @@
                                 </button>
                             </div>
 
-                            <!-- Professor escalado -->
                             <div class="flex items-center gap-3 p-3 rounded-xl border ${room.teacherBox}">
                                 <div class="w-8 h-8 rounded-lg ${isDark ? 'bg-[#0B364E] text-[#F2B84B]' : 'bg-white text-[#5F9E4A]'} flex items-center justify-center shadow-sm shrink-0">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -846,7 +819,6 @@
                                 </div>
                             </div>
 
-                            <!-- Aviso rápido -->
                             <div class="space-y-1.5 mt-auto">
                                 <label for="aviso-${room.id}" class="text-[10px] font-bold uppercase tracking-wider ${isDark ? 'text-[#F8F9FA]/60' : 'text-[#3C6B2C]/70'}">Aviso rápido da sala</label>
                                 <div class="flex gap-2">
@@ -972,7 +944,6 @@
                     const isDark = room.brand === 'conectados';
                     const existing = scheduleData.find(s => s.data === dateISO && s.sala === room.id);
 
-                    // Caso exista registro salvo no Firestore
                     if (existing) {
                         const isConfirmed = existing.confirmado === true;
                         const btnClass = isConfirmed
@@ -1000,7 +971,6 @@
                         `;
                     }
 
-                    // Caso seja Conectados com Cristo numa quinta-feira (escala fixa Victor / Ítalo destravada)
                     if (room.id === 'conectados' && ordinal) {
                         const fixedName = getFixedConectadosTeacher(dateISO);
                         const fixedDocId = `fixed-conectados-${dateISO}`;
@@ -1021,7 +991,6 @@
                         `;
                     }
 
-                    // Sala ainda sem professor definido nesta data
                     return `
                         <div class="rounded-2xl border-2 border-dashed border-slate-300 bg-white/70 p-4 flex flex-col justify-between gap-3">
                             <div>
@@ -1075,7 +1044,6 @@
                 }).join('');
             }
 
-            // Datas registradas no mês selecionado
             const monthDates = Object.keys(allAttendanceDocs).filter(d => d.startsWith(selectedReportMonth)).sort();
             const totalMeetingsEl = document.getElementById('reportTotalMeetings');
             if (totalMeetingsEl) totalMeetingsEl.textContent = monthDates.length;
@@ -1159,7 +1127,6 @@
             const newVal = !(selectedAttendanceData[participantId] === true);
             const docRef = doc(db, 'presencas', selectedDate);
             try {
-                // Usa setDoc com { merge: true } para atualizar só este participante sem sobrescrever os demais
                 await setDoc(docRef, { [participantId]: newVal }, { merge: true });
             } catch (e) {
                 console.error(e);
