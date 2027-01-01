@@ -293,13 +293,17 @@
     <!-- ================= MODAL: ADICIONAR PARTICIPANTE ================= -->
     <div id="participantModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#082A3E]/60 backdrop-blur-sm p-4">
         <div class="bg-[#FEFEEA] border-2 border-[#5F9E4A]/30 rounded-2xl max-w-md w-full p-6 shadow-xl fade-in space-y-5">
+    <!-- ================= MODAL: ADICIONAR / EDITAR PARTICIPANTE ================= -->
+    <div id="participantModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#082A3E]/60 backdrop-blur-sm p-4">
+        <div class="bg-[#FEFEEA] border-2 border-[#5F9E4A]/30 rounded-2xl max-w-md w-full p-6 shadow-xl fade-in space-y-5">
             <div class="flex items-center justify-between">
-                <h3 class="text-lg font-bold text-[#3C6B2C] font-display">Novo Participante</h3>
+                <h3 id="participantModalTitle" class="text-lg font-bold text-[#3C6B2C] font-display">Novo Participante</h3>
                 <button onclick="closeParticipantModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-[#F7F7DC] hover:text-slate-600">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
                 </button>
             </div>
             <form id="participantForm" class="space-y-4">
+                <input type="hidden" id="editParticipantId" value="">
                 <div>
                     <label class="block text-xs font-semibold text-[#3C6B2C] uppercase mb-1.5">Nome completo</label>
                     <input type="text" id="newParticipantName" required placeholder="Ex: Lucas Gabriel Souza" class="w-full px-3.5 py-2.5 rounded-xl border border-[#5F9E4A]/30 bg-white focus:outline-none focus:ring-2 focus:ring-[#5F9E4A] text-sm">
@@ -312,11 +316,53 @@
                         <option value="conectados">Conectados com Cristo (12+ • UPA)</option>
                     </select>
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#3C6B2C] uppercase mb-1.5">Nome dos Pais / Responsáveis</label>
+                    <input type="text" id="newParticipantParents" placeholder="Ex: Maria e João Souza" class="w-full px-3.5 py-2.5 rounded-xl border border-[#5F9E4A]/30 bg-white focus:outline-none focus:ring-2 focus:ring-[#5F9E4A] text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#3C6B2C] uppercase mb-1.5">Telefone / WhatsApp</label>
+                    <input type="tel" id="newParticipantPhone" placeholder="Ex: (88) 99999-9999" class="w-full px-3.5 py-2.5 rounded-xl border border-[#5F9E4A]/30 bg-white focus:outline-none focus:ring-2 focus:ring-[#5F9E4A] text-sm">
+                </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="closeParticipantModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-[#F7F7DC]">Cancelar</button>
                     <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-[#5F9E4A] hover:bg-[#3C6B2C] text-white shadow-sm">Salvar</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ================= MODAL: INFORMAÇÕES / MATRÍCULA DO ALUNO ================= -->
+    <div id="infoModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-[#082A3E]/60 backdrop-blur-sm p-4">
+        <div class="bg-white border-2 border-[#0B364E]/15 rounded-2xl max-w-sm w-full p-6 shadow-xl fade-in space-y-4">
+            <div class="flex items-start justify-between gap-2">
+                <div>
+                    <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider bg-[#F7F7DC] text-[#3C6B2C]" id="infoRoomBadge">Sala</span>
+                    <h3 class="text-lg font-bold text-[#0B364E] font-display mt-1" id="infoStudentName">Nome do Aluno</h3>
+                </div>
+                <button onclick="closeInfoModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="space-y-3 bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                <div>
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Pais / Responsáveis</span>
+                    <p id="infoParentsName" class="text-sm font-semibold text-[#0B364E] mt-0.5">Não informado</p>
+                </div>
+                <div class="pt-2 border-t border-slate-200/70">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Telefone</span>
+                    <p id="infoPhoneText" class="text-sm font-semibold text-[#0B364E] mt-0.5">Não informado</p>
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+                <a id="infoCallLink" href="#" class="hidden flex-1 items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#5F9E4A] hover:bg-[#3C6B2C] text-white text-xs font-bold shadow-sm transition-all">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                    Ligar
+                </a>
+                <button id="infoEditBtn" type="button" class="flex-1 px-3 py-2.5 rounded-xl bg-[#0B364E] hover:bg-[#082A3E] text-[#F2B84B] text-xs font-bold shadow-sm transition-all">
+                    Editar dados
+                </button>
+            </div>
         </div>
     </div>
 
@@ -876,15 +922,15 @@
                         <div class="flex items-center gap-3 min-w-0">
                             <div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${avatarClass}">
                                 ${initials}
-                            </div>
-                            <div class="min-w-0">
-                                <span class="block text-sm sm:text-base font-semibold text-slate-800 truncate">${p.nome}</span>
-                                <span class="block text-[11px] font-medium ${isConectados ? 'text-[#0B364E]/70' : 'text-[#5F9E4A]'}">${room.chipLabel}</span>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <button onclick="window.toggleAttendance('${p.id}')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all active:scale-95 min-w-[104px] ${btnClass}">
+                        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                            <button onclick="window.toggleAttendance('${p.id}')" class="px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border-2 transition-all active:scale-95 min-w-[96px] sm:min-w-[104px] ${btnClass}">
                                 ${isPresent ? '✓ Presente' : 'Ausente'}
+                            </button>
+                            <button onclick="window.openInfoModal('${p.id}')" title="Ver matrícula / contato dos pais" class="p-2 rounded-xl text-[#0B364E] bg-[#0B364E]/5 hover:bg-[#0B364E]/15 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                            </button>
+                            <button onclick="window.openEditParticipantModal('${p.id}')" title="Editar aluno" class="p-2 rounded-xl text-[#3C6B2C] bg-[#5F9E4A]/10 hover:bg-[#5F9E4A]/20 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
                             </button>
                             <button onclick="window.askDeleteParticipant('${p.id}', '${(p.nome || '').replace(/'/g, "\\'")}')" title="Excluir participante" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
@@ -1156,97 +1202,97 @@
             pendingDeleteAction = null;
         };
 
-        document.getElementById('confirmActionBtn').addEventListener('click', async () => {
-            if (pendingDeleteAction) await pendingDeleteAction();
-            window.closeConfirmModal();
-        });
-
-        window.askDeleteParticipant = (id, name) => {
-            openConfirmModal('Excluir participante', `Deseja remover "${name}" da lista?`, async () => {
-                await deleteDoc(doc(db, 'participantes', id));
-                showToast('Participante excluído.');
-            });
-        };
-
-        window.askDeleteSchedule = (id) => {
-            openConfirmModal('Excluir escala', 'Deseja remover este professor do rodízio?', async () => {
-                await deleteDoc(doc(db, 'rodizio', id));
-                showToast('Escala excluída.');
-            });
-        };
-
-        // Navegação e filtros
-        window.switchTab = (tabName) => {
-            activeTab = tabName;
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-
-            document.querySelectorAll('.nav-btn').forEach(btn => {
-                btn.className = btn.dataset.tab === tabName
-                    ? 'nav-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all bg-[#5F9E4A] text-white shadow-sm'
-                    : 'nav-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all text-[#3C6B2C] hover:bg-[#FEFEEA]';
-            });
-
-            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
-                btn.className = btn.dataset.tab === tabName
-                    ? 'nav-btn-mobile flex flex-col items-center justify-center gap-1 w-full h-full text-xs font-bold text-[#3C6B2C] transition-colors'
-                    : 'nav-btn-mobile flex flex-col items-center justify-center gap-1 w-full h-full text-xs font-medium text-slate-400 hover:text-[#5F9E4A] transition-colors';
-            });
-        };
-
-        window.selectRoomFilter = (roomId) => {
-            selectedRoomFilter = roomId;
-            renderChamada();
-        };
-
-        window.selectReportRoomFilter = (roomId) => {
-            selectedReportRoomFilter = roomId;
-            renderRelatorio();
-        };
-
-        window.goToRoomAttendance = (roomId) => {
-            selectedRoomFilter = roomId;
-            window.switchTab('chamada');
-            renderChamada();
-        };
-
-        document.getElementById('attendanceDate').addEventListener('change', (e) => {
-            selectedDate = e.target.value || getTodayISO();
-            subscribeToSelectedDateAttendance(selectedDate);
-        });
-
-        document.getElementById('reportMonth').addEventListener('change', (e) => {
-            selectedReportMonth = e.target.value || todayISO.slice(0, 7);
-            renderRelatorio();
-        });
-
-        // Modal Participante
+        // Modal Participante (Adicionar / Editar)
         window.openParticipantModal = () => {
+            document.getElementById('participantModalTitle').textContent = 'Novo Participante';
+            document.getElementById('editParticipantId').value = '';
             document.getElementById('newParticipantRoom').value = selectedRoomFilter === 'all' ? 'sementes_menor' : selectedRoomFilter;
             document.getElementById('newParticipantName').value = '';
+            document.getElementById('newParticipantParents').value = '';
+            document.getElementById('newParticipantPhone').value = '';
             document.getElementById('participantModal').classList.remove('hidden');
             document.getElementById('participantModal').classList.add('flex');
             setTimeout(() => document.getElementById('newParticipantName').focus(), 100);
         };
+
+        window.openEditParticipantModal = (participantId) => {
+            const p = participantsData.find(x => x.id === participantId);
+            if (!p) return;
+            document.getElementById('participantModalTitle').textContent = 'Editar Participante';
+            document.getElementById('editParticipantId').value = p.id;
+            document.getElementById('newParticipantName').value = p.nome || '';
+            document.getElementById('newParticipantRoom').value = p.sala || 'sementes_menor';
+            document.getElementById('newParticipantParents').value = p.pais || '';
+            document.getElementById('newParticipantPhone').value = p.telefone || '';
+            document.getElementById('participantModal').classList.remove('hidden');
+            document.getElementById('participantModal').classList.add('flex');
+            setTimeout(() => document.getElementById('newParticipantName').focus(), 100);
+        };
+
         window.closeParticipantModal = () => {
             document.getElementById('participantModal').classList.add('hidden');
             document.getElementById('participantModal').classList.remove('flex');
         };
+
         document.getElementById('participantForm').addEventListener('submit', async (e) => {
             e.preventDefault();
+            const editId = document.getElementById('editParticipantId').value;
             const nome = document.getElementById('newParticipantName').value.trim();
             const sala = document.getElementById('newParticipantRoom').value;
+            const pais = document.getElementById('newParticipantParents').value.trim();
+            const telefone = document.getElementById('newParticipantPhone').value.trim();
             if (!nome) return;
             try {
-                const docRef = await addDoc(collection(db, 'participantes'), { nome, sala });
-                await setDoc(doc(db, 'presencas', selectedDate), { [docRef.id]: true }, { merge: true });
-                window.closeParticipantModal();
-                showToast(`${nome} adicionado(a)!`);
+                if (editId) {
+                    await updateDoc(doc(db, 'participantes', editId), { nome, sala, pais, telefone });
+                    window.closeParticipantModal();
+                    showToast(`${nome} atualizado(a)!`);
+                } else {
+                    const docRef = await addDoc(collection(db, 'participantes'), { nome, sala, pais, telefone });
+                    await setDoc(doc(db, 'presencas', selectedDate), { [docRef.id]: true }, { merge: true });
+                    window.closeParticipantModal();
+                    showToast(`${nome} adicionado(a)!`);
+                }
             } catch (err) {
                 console.error(err);
                 showToast('Erro ao salvar participante.');
             }
         });
+
+        // Modal Informações / Matrícula
+        window.openInfoModal = (participantId) => {
+            const p = participantsData.find(x => x.id === participantId);
+            if (!p) return;
+            const room = ROOMS.find(r => r.id === p.sala) || ROOMS[0];
+            document.getElementById('infoRoomBadge').textContent = room.chipLabel;
+            document.getElementById('infoStudentName').textContent = p.nome || 'Sem nome';
+            document.getElementById('infoParentsName').textContent = p.pais ? p.pais : 'Não informado';
+            document.getElementById('infoPhoneText').textContent = p.telefone ? p.telefone : 'Não informado';
+
+            const callLink = document.getElementById('infoCallLink');
+            if (p.telefone) {
+                const digits = p.telefone.replace(/\D/g, '');
+                callLink.href = `tel:${digits}`;
+                callLink.classList.remove('hidden');
+                callLink.classList.add('inline-flex');
+            } else {
+                callLink.classList.add('hidden');
+                callLink.classList.remove('inline-flex');
+            }
+
+            document.getElementById('infoEditBtn').onclick = () => {
+                window.closeInfoModal();
+                window.openEditParticipantModal(p.id);
+            };
+
+            document.getElementById('infoModal').classList.remove('hidden');
+            document.getElementById('infoModal').classList.add('flex');
+        };
+
+        window.closeInfoModal = () => {
+            document.getElementById('infoModal').classList.add('hidden');
+            document.getElementById('infoModal').classList.remove('flex');
+        };
 
         // Modal Escala
         window.openScheduleModalFor = (dateISO, roomId) => {
@@ -1286,6 +1332,102 @@
                 console.error(err);
                 showToast('Erro ao adicionar escala.');
             }
+        });
+
+        // Navegação entre abas
+        window.switchTab = (tabName) => {
+            activeTab = tabName;
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.add('hidden');
+            });
+            const target = document.getElementById(`tab-${tabName}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                btn.className = isActive
+                    ? 'nav-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all bg-[#5F9E4A] text-white shadow-sm'
+                    : 'nav-btn flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all text-[#3C6B2C] hover:bg-[#5F9E4A]/10';
+            });
+
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                btn.className = isActive
+                    ? 'nav-btn-mobile flex flex-col items-center justify-center gap-1 w-full h-full text-xs font-bold transition-colors text-[#5F9E4A]'
+                    : 'nav-btn-mobile flex flex-col items-center justify-center gap-1 w-full h-full text-xs font-semibold transition-colors text-slate-500';
+            });
+
+            if (tabName === 'painel') renderPainel();
+            if (tabName === 'chamada') renderChamada();
+            if (tabName === 'rodizio') renderRodizio();
+            if (tabName === 'relatorio') renderRelatorio();
+        };
+
+        // Filtros e atalhos
+        window.selectRoomFilter = (roomId) => {
+            selectedRoomFilter = roomId;
+            renderChamada();
+        };
+
+        window.selectReportRoomFilter = (roomId) => {
+            selectedReportRoomFilter = roomId;
+            renderRelatorio();
+        };
+
+        window.goToRoomAttendance = (roomId) => {
+            selectedRoomFilter = roomId;
+            window.switchTab('chamada');
+        };
+
+        // Exclusões com confirmação
+        window.askDeleteParticipant = (id, nome) => {
+            openConfirmModal(
+                'Excluir Participante',
+                `Tem certeza que deseja excluir "${nome}" da lista de chamada?`,
+                async () => {
+                    try {
+                        await deleteDoc(doc(db, 'participantes', id));
+                        showToast('Participante excluído.');
+                    } catch (err) {
+                        console.error(err);
+                        showToast('Erro ao excluir participante.');
+                    }
+                }
+            );
+        };
+
+        window.askDeleteSchedule = (id) => {
+            openConfirmModal(
+                'Excluir Escala',
+                'Tem certeza que deseja remover este professor desta data?',
+                async () => {
+                    try {
+                        await deleteDoc(doc(db, 'rodizio', id));
+                        showToast('Escala removida.');
+                    } catch (err) {
+                        console.error(err);
+                        showToast('Erro ao remover escala.');
+                    }
+                }
+            );
+        };
+
+        document.getElementById('confirmActionBtn').addEventListener('click', async () => {
+            if (typeof pendingDeleteAction === 'function') {
+                await pendingDeleteAction();
+            }
+            window.closeConfirmModal();
+        });
+
+        // Listeners de data e mês
+        document.getElementById('attendanceDate').addEventListener('change', (e) => {
+            selectedDate = e.target.value || todayISO;
+            subscribeToSelectedDateAttendance(selectedDate);
+        });
+
+        document.getElementById('reportMonth').addEventListener('change', (e) => {
+            selectedReportMonth = e.target.value || todayISO.slice(0, 7);
+            renderRelatorio();
         });
 
         // Inicialização
