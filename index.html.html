@@ -305,6 +305,10 @@
                     <label class="block text-xs font-semibold text-[#0B364E] uppercase mb-1.5">Professor / Líder</label>
                     <input type="text" id="newScheduleTeacher" required placeholder="Ex: Tia Mariana" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0B364E] text-sm">
                 </div>
+                <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+                    <input type="checkbox" id="newScheduleConfirmed" class="w-4 h-4 rounded accent-[#5F9E4A]">
+                    <span class="text-sm font-semibold text-[#0B364E]">Já deixar como confirmado</span>
+                </label>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" onclick="closeScheduleModal()" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
                     <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-[#0B364E] hover:bg-[#082A3E] text-[#F2B84B] shadow-sm">Adicionar</button>
@@ -455,6 +459,41 @@
             return `${d}/${m}/${y} (${weekday.charAt(0).toUpperCase() + weekday.slice(1)})`;
         }
 
+        // Retorna qual é a ordem da quinta-feira dentro do mês (1ª, 2ª, 3ª, 4ª ou 5ª)
+        function getThursdayOrdinalInMonth(isoDate) {
+            if (!isoDate) return null;
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const dateObj = new Date(y, m - 1, d);
+            if (dateObj.getDay() !== 4) return null; // 4 = quinta-feira
+            return Math.ceil(d / 7);
+        }
+
+        // Retorna o professor fixo da sala Conectados com Cristo nas quintas
+        function getFixedConectadosTeacher(isoDate) {
+            const ordinal = getThursdayOrdinalInMonth(isoDate);
+            if (!ordinal) return null;
+            if (ordinal <= 3) return 'Victor';
+            if (ordinal === 4) return 'Ítalo';
+            return 'Victor';
+        }
+
+        // Retorna as próximas N quintas-feiras a partir de hoje
+        function getUpcomingThursdays(count = 4) {
+            const result = [];
+            const now = new Date();
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            // Avança até a próxima quinta-feira (ou mantém se hoje for quinta)
+            while (d.getDay() !== 4) {
+                d.setDate(d.getDate() + 1);
+            }
+            for (let i = 0; i < count; i++) {
+                const offset = d.getTimezoneOffset() * 60000;
+                result.push(new Date(d - offset).toISOString().split('T')[0]);
+                d.setDate(d.getDate() + 7);
+            }
+            return result;
+        }
+
         // Estado em memória (atualizado em tempo real pelo Firestore)
         const todayISO = getTodayISO();
         let salasData = {};
@@ -508,15 +547,19 @@
                 { id: 'conectados', nome: 'Conectados com Cristo (12+ • UPA)', projeto: 'Conectados com Cristo (UPA)', status: 'em_andamento', aviso: '' }
             ];
             for (const s of defaults) {
-                const ref = doc(db, 'salas', s.id);
-                const snap = await getDoc(ref);
-                if (!snap.exists()) {
-                    await setDoc(ref, {
-                        nome: s.nome,
-                        projeto: s.projeto,
-                        status: s.status,
-                        aviso: s.aviso
-                    });
+                try {
+                    const ref = doc(db, 'salas', s.id);
+                    const snap = await getDoc(ref);
+                    if (!snap.exists()) {
+                        await setDoc(ref, {
+                            nome: s.nome,
+                            projeto: s.projeto,
+                            status: s.status,
+                            aviso: s.aviso
+                        });
+                    }
+                } catch (err) {
+                    console.warn(`Aviso ao verificar sala "${s.id}":`, err.message);
                 }
             }
         }
@@ -540,7 +583,8 @@
         // Inicializa todos os listeners em tempo real
         async function initRealtime() {
             try {
-                await ensureDefaultSalas();
+                // Dispara a verificação das salas padrão sem bloquear os listeners em tempo real
+                ensureDefaultSalas();
 
                 // 1. Coleção "salas"
                 onSnapshot(collection(db, 'salas'), (snapshot) => {
@@ -602,6 +646,17 @@
         function getTeacherForRoom(roomId) {
             const todayMatch = scheduleData.find(s => s.sala === roomId && s.data === todayISO);
             if (todayMatch) return todayMatch.professor;
+
+            if (roomId === 'conectados') {
+                const nextThursdays = getUpcomingThursdays(1);
+                const targetDate = getThursdayOrdinalInMonth(todayISO) ? todayISO : nextThursdays[0];
+                const fixedName = getFixedConectadosTeacher(targetDate);
+                if (fixedName) {
+                    const ord = getThursdayOrdinalInMonth(targetDate);
+                    const dateShort = targetDate === todayISO ? 'hoje' : `${targetDate.slice(8,10)}/${targetDate.slice(5,7)}`;
+                    return `${fixedName} (${ord}ª quinta • ${dateShort})`;
+                }
+            }
 
             const upcoming = scheduleData
                 .filter(s => s.sala === roomId && s.data > todayISO)
@@ -788,13 +843,33 @@
         // ================= RENDER 3: RODÍZIO =================
         function renderRodizio() {
             const container = document.getElementById('scheduleContainer');
-            if (scheduleData.length === 0) {
+            const upcomingThursdays = getUpcomingThursdays(4);
+
+            // Monta lista combinada: escalas do Firestore + escalas fixas automáticas do Conectados nas próximas quintas
+            const combined = [...scheduleData];
+            upcomingThursdays.forEach(dateISO => {
+                const alreadyExists = combined.some(s => s.sala === 'conectados' && s.data === dateISO);
+                if (!alreadyExists) {
+                    const ord = getThursdayOrdinalInMonth(dateISO);
+                    combined.push({
+                        id: `fixed-conectados-${dateISO}`,
+                        data: dateISO,
+                        sala: 'conectados',
+                        professor: getFixedConectadosTeacher(dateISO),
+                        confirmado: true,
+                        isFixed: true,
+                        note: `${ord}ª quinta do mês • Fixo`
+                    });
+                }
+            });
+
+            if (combined.length === 0) {
                 container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">Nenhuma escala cadastrada ainda. Clique em "+ Adicionar Escala".</div>`;
                 return;
             }
 
             const grouped = {};
-            [...scheduleData]
+            combined
                 .sort((a, b) => (a.data || '').localeCompare(b.data || ''))
                 .forEach(item => {
                     if (!grouped[item.data]) grouped[item.data] = [];
@@ -803,11 +878,15 @@
 
             container.innerHTML = Object.keys(grouped).map(dateISO => {
                 const items = grouped[dateISO];
+                const ord = getThursdayOrdinalInMonth(dateISO);
+                const ordBadge = ord ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#0B364E]/10 text-[#0B364E]">${ord}ª quinta</span>` : '';
+
                 return `
                     <div class="space-y-3">
                         <div class="flex items-center gap-2 px-1">
                             <span class="w-2.5 h-2.5 rounded-full bg-[#F2B84B] ring-2 ring-[#0B364E]/20"></span>
                             <h3 class="text-sm sm:text-base font-bold text-[#0B364E] font-display">${formatDateBR(dateISO)}</h3>
+                            ${ordBadge}
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             ${items.map(s => {
@@ -820,23 +899,31 @@
                                     ? (isDark ? 'bg-[#F2B84B] text-[#082A3E] border-[#F2B84B]' : 'bg-[#5F9E4A] text-white border-[#3C6B2C]')
                                     : (isDark ? 'bg-[#082A3E] text-[#F2B84B] border-[#F2B84B]/40 hover:bg-[#051d2c]' : 'bg-white text-[#3C6B2C] border-[#5F9E4A]/30 hover:bg-[#F7F7DC]');
 
+                                const actionHeader = s.isFixed
+                                    ? `<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F2B84B]/20 text-[#F2B84B] border border-[#F2B84B]/40">Fixo</span>`
+                                    : `<button onclick="window.askDeleteSchedule('${s.id}')" title="Excluir escala" class="p-1 opacity-60 hover:opacity-100 hover:text-rose-500 transition-colors">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                       </button>`;
+
+                                const footerBtn = s.isFixed
+                                    ? `<div class="mt-auto w-full py-2 rounded-xl text-xs font-bold border-2 text-center bg-[#F2B84B] text-[#082A3E] border-[#F2B84B]">✓ Confirmado (Escala Fixa)</div>`
+                                    : `<button onclick="window.toggleScheduleConfirm('${s.id}', ${!!s.confirmado})" class="mt-auto w-full py-2 rounded-xl text-xs font-bold border-2 transition-all active:scale-95 ${confirmBtnClass}">
+                                            ${s.confirmado ? '✓ Confirmado' : 'Marcar como Confirmado'}
+                                       </button>`;
+
                                 return `
                                     <div class="rounded-2xl border-2 shadow-sm p-4 flex flex-col gap-3 transition-all ${cardClass}">
                                         <div class="flex items-start justify-between gap-2">
                                             <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${room.subtitleBadge}">
                                                 ${room.chipLabel}
                                             </span>
-                                            <button onclick="window.askDeleteSchedule('${s.id}')" title="Excluir escala" class="p-1 opacity-60 hover:opacity-100 hover:text-rose-500 transition-colors">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                                            </button>
+                                            ${actionHeader}
                                         </div>
                                         <div>
                                             <p class="text-sm font-extrabold">${s.professor}</p>
-                                            <p class="text-xs opacity-75 mt-0.5">${s.confirmado ? 'Presença confirmada' : 'Aguardando confirmação'}</p>
+                                            <p class="text-xs opacity-75 mt-0.5">${s.note || (s.confirmado ? 'Presença confirmada' : 'Aguardando confirmação')}</p>
                                         </div>
-                                        <button onclick="window.toggleScheduleConfirm('${s.id}', ${!!s.confirmado})" class="mt-auto w-full py-2 rounded-xl text-xs font-bold border-2 transition-all active:scale-95 ${confirmBtnClass}">
-                                            ${s.confirmado ? '✓ Confirmado' : 'Marcar como Confirmado'}
-                                        </button>
+                                        ${footerBtn}
                                     </div>
                                 `;
                             }).join('')}
@@ -990,8 +1077,10 @@
 
         // Modal Escala
         window.openScheduleModal = () => {
-            document.getElementById('newScheduleDate').value = selectedDate;
+            const nextThursday = getUpcomingThursdays(1)[0];
+            document.getElementById('newScheduleDate').value = nextThursday || selectedDate;
             document.getElementById('newScheduleTeacher').value = '';
+            document.getElementById('newScheduleConfirmed').checked = false;
             document.getElementById('scheduleModal').classList.remove('hidden');
             document.getElementById('scheduleModal').classList.add('flex');
         };
@@ -1004,11 +1093,12 @@
             const data = document.getElementById('newScheduleDate').value;
             const sala = document.getElementById('newScheduleRoom').value;
             const professor = document.getElementById('newScheduleTeacher').value.trim();
+            const confirmado = document.getElementById('newScheduleConfirmed').checked;
             if (!data || !professor) return;
             try {
-                await addDoc(collection(db, 'rodizio'), { data, sala, professor, confirmado: false });
+                await addDoc(collection(db, 'rodizio'), { data, sala, professor, confirmado });
                 window.closeScheduleModal();
-                showToast('Nova escala adicionada!');
+                showToast(confirmado ? 'Escala adicionada e confirmada!' : 'Nova escala adicionada!');
             } catch (err) {
                 console.error(err);
                 showToast('Erro ao adicionar escala.');
